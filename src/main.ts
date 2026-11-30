@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { bootstrapApplication } from '@angular/platform-browser';
+import { provideServiceWorker } from '@angular/service-worker';
 import {
   RouteReuseStrategy,
   provideRouter,
@@ -59,6 +60,11 @@ void applyRuntimeConfig().finally(() => {
         withComponentInputBinding(),
         withHashLocation(),
       ),
+      // PWA：正式版才註冊 service worker（開發時不啟用，避免快取干擾）
+      provideServiceWorker('ngsw-worker.js', {
+        enabled: environment.production,
+        registrationStrategy: 'registerWhenStable:30000',
+      }),
     ],
   });
 });
