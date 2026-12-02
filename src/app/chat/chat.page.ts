@@ -70,6 +70,12 @@ export class ChatPage implements OnInit, OnDestroy {
   isSending = false;
   isUploading = false;
 
+  /**
+   * SSE 在經過某些代理（例如 Cloudflare 隧道）時會被緩衝，訊息不會即時到達。
+   * 所以同時用 2.5 秒輪詢做備援：SSE 正常時看不出差別，被緩衝時最多慢 2.5 秒。
+   */
+  private pollTimer?: ReturnType<typeof setInterval>;
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -255,11 +261,55 @@ export class ChatPage implements OnInit, OnDestroy {
 
     if (this.auth.isLoggedIn && this.conversation) {
       this.connect();
+      this.startPolling();
     }
   }
 
   ngOnDestroy() {
     this.chatService.disconnect();
+
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
+    }
+  }
+
+  /** 輪詢備援：補上 SSE 可能被代理緩衝而漏掉的訊息 */
+  private startPolling() {
+    if (this.pollTimer) {
+      return;
+    }
+
+    this.pollTimer = setInterval(() => {
+      void this.pollUpdates();
+    }, 2500);
+  }
+
+  private async pollUpdates() {
+    try {
+      const detail = await this.chatService.detail(this.conversationId);
+      let changed = false;
+
+      for (const message of detail.messages) {
+        if (!this.messages.some((item) => item.id === message.id)) {
+          this.messages = [...this.messages, message];
+          this.userData.markRead(this.conversationId, message.id);
+          changed = true;
+        }
+      }
+
+      if (JSON.stringify(detail.offers) !== JSON.stringify(this.offers)) {
+        this.offers = detail.offers;
+        changed = true;
+      }
+
+      if (changed) {
+        this.cdr.markForCheck();
+        void this.scrollToBottom();
+      }
+    } catch {
+      // 後端暫時不可用時忽略，下一輪再試
+    }
   }
 
   goToProduct() {

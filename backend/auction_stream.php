@@ -4,9 +4,19 @@
  * 與 chat_stream.php 同一套做法：連 25 秒後結束，瀏覽器自動重連，
  * 重連時帶 Last-Event-ID 續傳。
  */
+@ini_set('zlib.output_compression', '0');
+@ini_set('output_buffering', '0');
+@ini_set('implicit_flush', '1');
+@apache_setenv('no-gzip', '1');
+@apache_setenv('dont-vary', '1');
+while (ob_get_level() > 0) {
+    ob_end_flush();
+}
+
 header("Access-Control-Allow-Origin: *");
 header("Content-Type: text/event-stream; charset=utf-8");
-header("Cache-Control: no-cache");
+header("Cache-Control: no-cache, no-transform");
+header("Content-Encoding: identity");
 header("X-Accel-Buffering: no");
 
 $host = 'localhost';
@@ -40,6 +50,8 @@ $stmt = $pdo->prepare(
 );
 
 echo "retry: 3000\n\n";
+// 2KB 填充：強制代理即刻開始轉發
+echo ':' . str_repeat(' ', 2048) . "\n\n";
 @ob_flush();
 @flush();
 
