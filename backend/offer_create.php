@@ -25,8 +25,38 @@ try {
         http_response_code(403);
         respond('error', '只有買家可以提出議價');
     }
-    if (($conversation['status'] ?? '') === 'sold') {
+    $productStatus = $conversation['status'] ?? 'available';
+
+    if ($productStatus === 'sold') {
         respond('error', '這件商品已經售出');
+    }
+    if ($productStatus === 'reserved') {
+        respond('error', '這件商品已被預留，暫時不能出價');
+    }
+    if (($conversation['deal_status'] ?? 'negotiating') !== 'negotiating') {
+        respond('error', '這筆交易已在進行中，暫時不能出價');
+    }
+
+    // 拍賣期間與得標待認領期間，一般議價一律停用
+    $auctionStmt = $pdo->prepare(
+        "SELECT a.id,
+                (a.end_at > NOW()) AS is_active,
+                EXISTS(SELECT 1 FROM bids b WHERE b.auction_id = a.id) AS has_bids
+         FROM auctions a
+         WHERE a.product_id = :product_id AND a.settled_at IS NULL
+         ORDER BY a.end_at DESC
+         LIMIT 1"
+    );
+    $auctionStmt->execute([':product_id' => $conversation['product_id']]);
+    $productAuction = $auctionStmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($productAuction) {
+        if ((int) $productAuction['is_active'] === 1) {
+            respond('error', '這件商品正在拍賣中，請到拍賣會出價');
+        }
+        if ((int) $productAuction['has_bids'] === 1) {
+            respond('error', '拍賣已結束，等待得標者確認交易');
+        }
     }
 
     // 同一買家同時只能有一個「待回覆」或「已同意」的出價

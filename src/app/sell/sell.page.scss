@@ -65,19 +65,6 @@ ion-content {
   }
 }
 
-.cover-badge {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 2px 7px;
-  border-radius: 3px;
-  background: var(--rm-accent);
-  color: #fff7ef;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
 .remove-photo-btn {
   position: absolute;
   top: 6px;
@@ -120,39 +107,21 @@ ion-content {
   aspect-ratio: 1 / 1;
   border: 1px dashed var(--rm-line);
   border-radius: 14px;
-  background: transparent;
+  background: var(--rm-paper);
   cursor: pointer;
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease,
+    box-shadow 0.2s ease,
     transform 0.15s ease;
 
   &:hover {
     border-color: var(--rm-accent);
-    background: var(--rm-surface);
+    box-shadow: 0 4px 14px rgb(44 30 21 / 8%);
   }
 
   &:active {
     transform: scale(0.97);
-  }
-
-  &.is-empty {
-    grid-column: 1 / -1;
-    aspect-ratio: 16 / 10;
-    gap: 8px;
-
-    .add-icon-wrap {
-      width: 46px;
-      height: 46px;
-
-      ion-icon {
-        font-size: 24px;
-      }
-    }
-
-    .add-label {
-      font-size: 14px;
-    }
   }
 
   .add-icon-wrap {
@@ -176,17 +145,12 @@ ion-content {
     letter-spacing: 0.02em;
   }
 
-  .add-sub {
-    color: var(--rm-muted);
-    font-size: 11px;
-    letter-spacing: 0.02em;
-  }
-
   input[type='file'] {
     position: absolute;
     inset: 0;
     opacity: 0;
     cursor: pointer;
+    background:var(--rm-paper);
   }
 }
 

@@ -36,8 +36,13 @@
               <h2>{{ item.title }}</h2>
               <p class="price">HK$ {{ item.price }}</p>
             </ion-label>
-            <span slot="end" class="status-tag" [class.is-sold]="item.status === 'sold'">
-              {{ item.status === 'sold' ? '已售出' : '在售' }}
+            <span
+              slot="end"
+              class="status-tag"
+              [class.is-sold]="item.status === 'sold'"
+              [class.is-reserved]="item.status === 'reserved'"
+            >
+              {{ item.status === 'sold' ? '已售出' : item.status === 'reserved' ? '已預留' : '在售' }}
             </span>
           </ion-item>
         }
@@ -50,7 +55,11 @@
     @if (conversations.length > 0) {
       <ion-list lines="none" class="item-list">
         @for (item of conversations; track item.conversation_id) {
-          <ion-item [routerLink]="['/chat', item.conversation_id]" detail="true">
+          <ion-item
+            [routerLink]="['/chat', item.conversation_id]"
+            [queryParams]="{ returnUrl: '/tabs/profile' }"
+            detail="true"
+          >
             <ion-img
               class="thumb"
               [src]="imageUrl(item.image)"

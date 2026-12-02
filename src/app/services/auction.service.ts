@@ -24,6 +24,8 @@ export interface Auction {
   current_bid?: number | null;
   bid_count?: number;
   leader?: string | null;
+  winner?: string | null;
+  settled_at?: string | null;
   state: AuctionState;
 }
 
@@ -143,6 +145,37 @@ export class AuctionService {
     } catch (error) {
       if (error instanceof HttpErrorResponse) {
         throw new Error(error.status === 401 ? '請先登入' : '出價失敗，請稍後再試');
+      }
+
+      throw error;
+    }
+  }
+
+  /** 得標者認領拍賣：建立交易對話（重複呼叫會取回同一條對話） */
+  async claim(auctionId: number): Promise<number> {
+    const form = new FormData();
+    form.append('auction_id', String(auctionId));
+
+    try {
+      const response = await firstValueFrom(
+        this.http.post<{ status: string; conversation_id?: number; message?: string }>(
+          `${this.baseUrl}/auction_claim.php`,
+          form,
+          { headers: this.auth.authHeaders() },
+        ),
+      );
+
+      if (response.status !== 'success' || !response.conversation_id) {
+        throw new Error(response.message ?? '無法建立交易對話');
+      }
+
+      return response.conversation_id;
+    } catch (error) {
+      if (error instanceof HttpErrorResponse) {
+        const message =
+          typeof error.error?.message === 'string' ? error.error.message : '';
+
+        throw new Error(message || (error.status === 401 ? '請先登入' : '無法建立交易對話'));
       }
 
       throw error;

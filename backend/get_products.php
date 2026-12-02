@@ -15,16 +15,48 @@ try {
 
     if ($category !== '') {
         $stmt = $pdo->prepare(
-            "SELECT id, title, price, description, category, address, lat, lng, status, seller,
-                    condition_label, delivery_method, is_negotiable
-             FROM products WHERE category = :category ORDER BY id DESC"
+            "SELECT p.id, p.title, p.price, p.description, p.category, p.address,
+                    p.lat, p.lng, p.status, p.seller, p.condition_label,
+                    p.delivery_method, p.is_negotiable,
+                    (SELECT a.id FROM auctions a
+                      WHERE a.product_id = p.id AND a.settled_at IS NULL
+                        AND (a.end_at > NOW()
+                             OR EXISTS(SELECT 1 FROM bids b WHERE b.auction_id = a.id))
+                      ORDER BY a.start_at ASC LIMIT 1) AS auction_id,
+                    (SELECT CASE
+                              WHEN NOW() < a.start_at THEN 'scheduled'
+                              WHEN NOW() < a.end_at THEN 'live'
+                              ELSE 'awaiting'
+                            END
+                      FROM auctions a
+                      WHERE a.product_id = p.id AND a.settled_at IS NULL
+                        AND (a.end_at > NOW()
+                             OR EXISTS(SELECT 1 FROM bids b WHERE b.auction_id = a.id))
+                      ORDER BY a.start_at ASC LIMIT 1) AS auction_state
+             FROM products p WHERE p.category = :category ORDER BY p.id DESC"
         );
         $stmt->execute([':category' => $category]);
     } else {
         $stmt = $pdo->query(
-            "SELECT id, title, price, description, category, address, lat, lng, status, seller,
-                    condition_label, delivery_method, is_negotiable
-             FROM products ORDER BY id DESC"
+            "SELECT p.id, p.title, p.price, p.description, p.category, p.address,
+                    p.lat, p.lng, p.status, p.seller, p.condition_label,
+                    p.delivery_method, p.is_negotiable,
+                    (SELECT a.id FROM auctions a
+                      WHERE a.product_id = p.id AND a.settled_at IS NULL
+                        AND (a.end_at > NOW()
+                             OR EXISTS(SELECT 1 FROM bids b WHERE b.auction_id = a.id))
+                      ORDER BY a.start_at ASC LIMIT 1) AS auction_id,
+                    (SELECT CASE
+                              WHEN NOW() < a.start_at THEN 'scheduled'
+                              WHEN NOW() < a.end_at THEN 'live'
+                              ELSE 'awaiting'
+                            END
+                      FROM auctions a
+                      WHERE a.product_id = p.id AND a.settled_at IS NULL
+                        AND (a.end_at > NOW()
+                             OR EXISTS(SELECT 1 FROM bids b WHERE b.auction_id = a.id))
+                      ORDER BY a.start_at ASC LIMIT 1) AS auction_state
+             FROM products p ORDER BY p.id DESC"
         );
     }
 

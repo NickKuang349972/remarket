@@ -59,6 +59,21 @@ ion-back-button {
   --color: var(--rm-paper);
 }
 
+/*
+ * 返回按鈕位置統一：對齊聊天室頂部 icon-only ion-button 的內距。
+ * ion-back-button 自身 padding 為 0，聊天室的 ion-button 在 ion-buttons 內
+ * 會取得 12px（md）／5px + 2px margin（ios）的起始偏移，這裡補齊差值。
+ */
+ion-buttons[slot='start'] ion-back-button {
+  --padding-start: 12px;
+  --padding-end: 12px;
+}
+
+.ios ion-buttons[slot='start'] ion-back-button {
+  --padding-start: 7px;
+  --padding-end: 7px;
+}
+
 ion-button {
   --border-radius: 4px;
   font-weight: 600;

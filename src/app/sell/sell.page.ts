@@ -14,7 +14,7 @@ import {
   IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cameraOutline, close } from 'ionicons/icons';
+import { cameraOutline, close, imagesOutline } from 'ionicons/icons';
 
 import { GeocodingService } from '../services/geocoding.service';
 import { ProductService } from '../services/product.service';
@@ -76,7 +76,8 @@ export class SellPage {
     private cdr: ChangeDetectorRef,
     private router: Router,
   ) {
-    addIcons({ close, cameraOutline });
+    // 功能：刊登相片 — 相簿與拍照兩個入口共用同一套上傳／預覽邏輯
+    addIcons({ close, cameraOutline, imagesOutline });
   }
 
   get isPhotoFull(): boolean {
@@ -221,7 +222,6 @@ export class SellPage {
     this.category = '其他';
 
     this.conditionLabel = '轻微使用痕迹';
-    this.deliveryMethod = '面交';
     this.isNegotiable = false;
 
     this.imagePreviews.forEach((preview) => URL.revokeObjectURL(preview));

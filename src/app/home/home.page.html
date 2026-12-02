@@ -91,6 +91,10 @@
                 <div class="sold-overlay">
                   <span class="sold-badge">已售出</span>
                 </div>
+              } @else if (item.status === 'reserved') {
+                <div class="reserved-overlay">
+                  <span class="reserved-badge">已預留</span>
+                </div>
               }
 
               <ion-button
@@ -116,6 +120,8 @@
               <p class="card-price">HK$ {{ item.price }}</p>
               @if (item.status === 'sold') {
                 <p class="card-note is-sold">已售出</p>
+              } @else if (item.status === 'reserved') {
+                <p class="card-note">已預留 · 等待面交</p>
               } @else if (+(item.is_negotiable ?? 0) === 1) {
                 <p class="card-note">可议价 · 可小刀</p>
               }

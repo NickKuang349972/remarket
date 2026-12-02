@@ -85,7 +85,7 @@ function require_user(PDO $pdo): array {
 
 function find_conversation(PDO $pdo, $conversationId): ?array {
     $stmt = $pdo->prepare(
-        "SELECT c.id, c.product_id, c.buyer, c.seller,
+        "SELECT c.id, c.product_id, c.buyer, c.seller, c.deal_status,
                 p.title, p.price, p.description, p.status, p.category, p.address,
                 (SELECT pi.path FROM product_images pi
                   WHERE pi.product_id = p.id ORDER BY pi.id ASC LIMIT 1) AS image

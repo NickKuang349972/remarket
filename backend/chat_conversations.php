@@ -8,6 +8,7 @@ try {
     $sql = "SELECT c.id AS conversation_id, c.product_id, c.buyer, c.seller,
                    CASE WHEN c.buyer = :me_counterpart
                         THEN c.seller ELSE c.buyer END AS counterpart,
+                   c.deal_status,
                    p.title, p.price,
                    (SELECT pi.path FROM product_images pi
                      WHERE pi.product_id = p.id ORDER BY pi.id ASC LIMIT 1) AS image,

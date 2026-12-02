@@ -19,6 +19,9 @@ export interface Product {
   lat?: number;
   lng?: number;
   status?: string;
+  /** 進行中／即將開始的拍賣（沒有拍賣時為 null） */
+  auction_id?: number | null;
+  auction_state?: 'scheduled' | 'live' | 'awaiting' | null;
   condition_label?: string;
   delivery_method?: string;
   is_negotiable?: number | boolean | string;

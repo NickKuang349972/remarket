@@ -66,6 +66,23 @@ try {
         respond('error', '只能修改自己刊登的商品');
     }
 
+    // 拍賣未結算前不能直接標記售出，避免繞過得標者認領
+    if ($status === 'sold') {
+        $auctionStmt = $pdo->prepare(
+            "SELECT a.id FROM auctions a
+             WHERE a.product_id = :product_id AND a.settled_at IS NULL
+               AND (a.end_at > NOW()
+                    OR EXISTS(SELECT 1 FROM bids b WHERE b.auction_id = a.id))
+             LIMIT 1"
+        );
+        $auctionStmt->execute([':product_id' => $id]);
+
+        if ($auctionStmt->fetch()) {
+            $pdo->rollBack();
+            respond('error', '這件商品仍有未結算的拍賣，不能標記為已售出');
+        }
+    }
+
     $sql = "UPDATE products
             SET title = :title, price = :price, description = :description,
                 category = :category, address = :address, lat = :lat, lng = :lng";
@@ -103,6 +120,21 @@ try {
     $sql .= " WHERE id = :id";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
+
+    // 重新上架時，把這件商品相關的會話交易狀態重置回洽談中
+    if ($status === 'available') {
+        $resetDeals = $pdo->prepare(
+            "UPDATE conversations SET deal_status = 'negotiating' WHERE product_id = :id"
+        );
+        $resetDeals->execute([':id' => $id]);
+
+        // 上一次已同意的出價不能沿用到重新上架後，否則該買家會被永久鎖住
+        $resetOffers = $pdo->prepare(
+            "UPDATE offers SET status = 'rejected'
+             WHERE product_id = :id AND status = 'accepted'"
+        );
+        $resetOffers->execute([':id' => $id]);
+    }
 
     $hasNewImages = false;
     if (isset($_FILES['image'])) {

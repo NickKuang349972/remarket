@@ -11,10 +11,6 @@
           <div class="photo-tile">
             <img [src]="preview" [alt]="'商品相片 ' + (i + 1)" />
 
-            @if (i === 0) {
-              <span class="cover-badge">封面</span>
-            }
-
             <button
               type="button"
               class="remove-photo-btn"
@@ -27,21 +23,26 @@
         }
 
         @if (!isPhotoFull) {
-          <label
-            class="photo-add-tile"
-            [class.is-empty]="imagePreviews.length === 0"
-          >
+          <!-- 功能：刊登相片 — 拍照入口（手機直接開後置相機，桌面退回檔案選擇） -->
+          <label class="photo-add-tile" aria-label="拍照">
             <span class="add-icon-wrap">
               <ion-icon name="camera-outline" aria-hidden="true"></ion-icon>
             </span>
+            <span class="add-label">拍照</span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              (change)="onFileSelected($event)"
+            />
+          </label>
 
-            @if (imagePreviews.length === 0) {
-              <span class="add-label">加入商品相片</span>
-              <span class="add-sub">第一張將作為商品封面</span>
-            } @else {
-              <span class="add-label">加入相片</span>
-            }
-
+          <!-- 功能：刊登相片 — 相簿入口（可多選） -->
+          <label class="photo-add-tile" aria-label="從相簿選擇相片">
+            <span class="add-icon-wrap">
+              <ion-icon name="images-outline" aria-hidden="true"></ion-icon>
+            </span>
+            <span class="add-label">相簿</span>
             <input
               type="file"
               accept="image/*"
