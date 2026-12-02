@@ -86,8 +86,8 @@
       </div>
 
       <div class="pill-row">
-        <span class="status-pill" [class.is-sold]="isSold">
-          {{ isSold ? '已售出' : '在售' }}
+        <span class="status-pill" [class.is-sold]="isSold" [class.is-reserved]="isReserved">
+          {{ isSold ? '已售出' : isReserved ? '已預留' : '在售' }}
         </span>
         @if (product.condition_label) {
           <span class="pill">{{ product.condition_label }}</span>
@@ -159,23 +159,31 @@
 </ion-content>
 
 @if (showBuyerBar) {
-  <div class="buyer-action-bar">
-    <ion-button
-      class="offer-btn"
-      fill="outline"
-      expand="block"
-      [disabled]="!canMakeOffer"
-      (click)="makeOffer()"
-    >
-      <ion-icon slot="start" name="pricetag-outline"></ion-icon>
-      {{ offerButtonText }}
-    </ion-button>
+  @if (activeAuctionId) {
+    <div class="buyer-action-bar">
+      <ion-button class="contact-btn" expand="block" (click)="goToAuction()">
+        {{ auctionStateText }} · 前往拍賣會
+      </ion-button>
+    </div>
+  } @else {
+    <div class="buyer-action-bar">
+      <ion-button
+        class="offer-btn"
+        fill="outline"
+        expand="block"
+        [disabled]="!canMakeOffer"
+        (click)="makeOffer()"
+      >
+        <ion-icon slot="start" name="pricetag-outline"></ion-icon>
+        {{ offerButtonText }}
+      </ion-button>
 
-    <ion-button class="contact-btn" expand="block" (click)="contactSeller()">
-      <ion-icon slot="start" name="chatbubble-ellipses-outline"></ion-icon>
-      聯絡賣家
-    </ion-button>
-  </div>
+      <ion-button class="contact-btn" expand="block" (click)="contactSeller()">
+        <ion-icon slot="start" name="chatbubble-ellipses-outline"></ion-icon>
+        聯絡賣家
+      </ion-button>
+    </div>
+  }
 }
 
 <ion-modal [isOpen]="isEditOpen" (didDismiss)="closeEdit()">

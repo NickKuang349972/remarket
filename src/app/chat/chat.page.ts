@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   AlertController,
-  IonBackButton,
   IonButton,
   IonButtons,
   IonChip,
@@ -18,13 +17,14 @@ import {
   ToastController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { cameraOutline, sendOutline } from 'ionicons/icons';
+import { cameraOutline, chevronBackOutline, imagesOutline, sendOutline } from 'ionicons/icons';
 
 import {
   ChatMessage,
   ChatService,
   ChatStreamEvent,
   ConversationDetail,
+  DealStatus,
   Offer,
 } from '../services/chat.service';
 import { AuthService } from '../services/auth.service';
@@ -45,7 +45,6 @@ type TimelineItem =
     IonHeader,
     IonToolbar,
     IonButtons,
-    IonBackButton,
     IonTitle,
     IonContent,
     IonFooter,
@@ -59,7 +58,8 @@ type TimelineItem =
 export class ChatPage implements OnInit, OnDestroy {
   @ViewChild(IonContent) private content?: IonContent;
 
-  readonly quickReplies = ['還在嗎？', '可以便宜點嗎？', '在哪裡面交？'];
+  private readonly buyerQuickReplies = ['還在嗎？', '可以便宜點嗎？', '在哪裡面交？'];
+  private readonly sellerQuickReplies = ['還在的，有興趣嗎？', '這個價錢很實惠了', '可以約在港鐵站面交'];
 
   conversationId = 0;
   conversation?: ConversationDetail;
@@ -86,7 +86,8 @@ export class ChatPage implements OnInit, OnDestroy {
     public auth: AuthService,
     public userData: UserDataService,
   ) {
-    addIcons({ sendOutline, cameraOutline });
+    // 功能：聊天圖片上傳 — 相簿與拍照兩個入口共用 sendOutline 圖示集
+    addIcons({ sendOutline, cameraOutline, imagesOutline, chevronBackOutline });
   }
 
   /** 這件商品是不是自己刊登的（決定角色：賣家 or 買家） */
@@ -96,6 +97,36 @@ export class ChatPage implements OnInit, OnDestroy {
     }
 
     return this.userData.myListingIds.map(Number).includes(Number(this.product?.id ?? 0));
+  }
+
+  get dealStatus(): DealStatus {
+    return this.conversation?.deal_status ?? 'negotiating';
+  }
+
+  get canConfirmDeal(): boolean {
+    return !!this.conversation
+      && this.conversation.buyer === this.auth.username
+      && this.dealStatus === 'reserved';
+  }
+
+  get canCompleteDeal(): boolean {
+    return this.isOwner && this.dealStatus === 'reserved';
+  }
+
+  get productStatusText(): string {
+    if (this.dealStatus === 'completed') {
+      return '交易已完成';
+    }
+    if (this.dealStatus === 'reserved') {
+      return '已預留，等待面交';
+    }
+
+    return this.latestOffer ? this.dealStatusText(this.latestOffer) : '還沒有出價';
+  }
+
+  /** 依角色回傳固定陣列引用，避免 zoneless 下每次變更檢測都產生新陣列 */
+  get quickReplies(): readonly string[] {
+    return this.isOwner ? this.sellerQuickReplies : this.buyerQuickReplies;
   }
 
   /** 訊息與議價卡片按時間合併成同一條時間線 */
@@ -129,14 +160,44 @@ export class ChatPage implements OnInit, OnDestroy {
       case 'pending':
         return '等待回覆';
       case 'accepted':
-        return '等待買家付款';
+        return '已預留，等待面交';
       default:
         return '已拒絕，可再出價';
     }
   }
 
-  async payOffer(event: Event) {
+  async confirmMeetup(event: Event) {
     event.stopPropagation();
+
+    try {
+      await this.chatService.confirmDeal(this.conversationId);
+      await this.showToast('已確認約定，已通知賣家');
+    } catch (error) {
+      await this.showToast(error instanceof Error ? error.message : '確認失敗');
+    } finally {
+      this.cdr.markForCheck();
+    }
+  }
+
+  async completeDeal(event: Event) {
+    event.stopPropagation();
+
+    try {
+      await this.chatService.completeDeal(this.conversationId);
+
+      if (this.conversation) {
+        this.conversation = { ...this.conversation, deal_status: 'completed' };
+      }
+      if (this.product) {
+        this.product = { ...this.product, status: 'sold' };
+      }
+
+      await this.showToast('交易已完成');
+    } catch (error) {
+      await this.showToast(error instanceof Error ? error.message : '完成交易失敗');
+    } finally {
+      this.cdr.markForCheck();
+    }
   }
 
   offerBubbleTitle(offer: Offer): string {
@@ -157,7 +218,7 @@ export class ChatPage implements OnInit, OnDestroy {
       case 'pending':
         return '請雙方溝通及時確認價格';
       case 'accepted':
-        return '賣家已同意，等待買家付款';
+        return '商品已預留，請約定面交時間與地點';
       default:
         return '買家可以再提出新價格';
     }
@@ -170,6 +231,13 @@ export class ChatPage implements OnInit, OnDestroy {
       this.offers = this.offers.map((item) =>
         item.id === offer.id ? { ...item, status } : item,
       );
+
+      if (status === 'accepted') {
+        const detail = await this.chatService.detail(this.conversationId);
+        this.conversation = detail.conversation;
+        this.product = this.toProduct(detail.conversation);
+        this.offers = detail.offers;
+      }
 
       await this.showToast(status === 'accepted' ? '已同意出價' : '已拒絕出價');
     } catch (error) {
@@ -256,6 +324,22 @@ export class ChatPage implements OnInit, OnDestroy {
     void this.init();
   }
 
+  /** 功能：返回來源頁 — 顯式導航並取代聊天室記錄，避免歷史回退導致 Tab Bar 消失 */
+  async goBack() {
+    await this.router.navigateByUrl(this.returnUrl, { replaceUrl: true });
+  }
+
+  /** 只接受站內絕對路徑，避免外部跳轉與聊天室循環；無效時回首頁 */
+  private get returnUrl(): string {
+    const raw = this.route.snapshot.queryParamMap.get('returnUrl');
+
+    if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/chat')) {
+      return '/tabs/home';
+    }
+
+    return raw;
+  }
+
   private async init() {
     await this.loadConversation();
 
@@ -305,7 +389,7 @@ export class ChatPage implements OnInit, OnDestroy {
 
       if (changed) {
         this.cdr.markForCheck();
-        void this.scrollToBottom();
+        this.scrollToBottom();
       }
     } catch {
       // 後端暫時不可用時忽略，下一輪再試
@@ -358,7 +442,8 @@ export class ChatPage implements OnInit, OnDestroy {
     this.isSending = true;
 
     try {
-      await this.chatService.send(this.conversationId, content);
+      const sent = await this.chatService.send(this.conversationId, content);
+      this.appendOwnMessage(sent.id, content, sent.image);
       this.draft = '';
     } catch (error) {
       await this.showToast(error instanceof Error ? error.message : '發送失敗');
@@ -388,7 +473,9 @@ export class ChatPage implements OnInit, OnDestroy {
     this.cdr.markForCheck();
 
     try {
-      await this.chatService.send(this.conversationId, this.draft.trim(), file);
+      const content = this.draft.trim();
+      const sent = await this.chatService.send(this.conversationId, content, file);
+      this.appendOwnMessage(sent.id, content, sent.image);
       this.draft = '';
     } catch (error) {
       await this.showToast(error instanceof Error ? error.message : '圖片傳送失敗');
@@ -396,6 +483,28 @@ export class ChatPage implements OnInit, OnDestroy {
       this.isUploading = false;
       this.cdr.markForCheck();
     }
+  }
+
+  /** 送出成功後先本地插入訊息，不必等 SSE／輪詢才看到 */
+  private appendOwnMessage(id: number, content: string, image: string) {
+    if (!id || this.messages.some((item) => item.id === id)) {
+      return;
+    }
+
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const created_at =
+      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ` +
+      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    this.messages = [
+      ...this.messages,
+      { id, sender: this.auth.username, content, image, created_at },
+    ];
+
+    this.userData.markRead(this.conversationId, id);
+    this.cdr.markForCheck();
+    this.scrollToBottom();
   }
 
   imageUrl(path?: string): string | undefined {
@@ -465,7 +574,7 @@ export class ChatPage implements OnInit, OnDestroy {
       this.messages = [...this.messages, event.message];
       this.userData.markRead(this.conversationId, event.message.id);
       this.cdr.markForCheck();
-      void this.scrollToBottom();
+      this.scrollToBottom();
     });
   }
 
@@ -474,17 +583,7 @@ export class ChatPage implements OnInit, OnDestroy {
       const detail = await this.chatService.detail(this.conversationId);
 
       this.conversation = detail.conversation;
-      this.product = {
-        id: detail.conversation.product_id,
-        title: detail.conversation.title,
-        price: detail.conversation.price,
-        description: detail.conversation.description ?? '',
-        image: detail.conversation.image,
-        seller: detail.conversation.seller,
-        status: detail.conversation.status,
-        category: detail.conversation.category,
-        address: detail.conversation.address,
-      };
+      this.product = this.toProduct(detail.conversation);
       this.messages = detail.messages;
       this.offers = detail.offers;
 
@@ -497,12 +596,37 @@ export class ChatPage implements OnInit, OnDestroy {
       await this.showToast(error instanceof Error ? error.message : '無法開啟對話');
     } finally {
       this.cdr.markForCheck();
-      await this.scrollToBottom();
+      this.scrollToBottom(false);
     }
   }
 
-  private async scrollToBottom() {
-    await this.content?.scrollToBottom(300);
+  /**
+   * 等 Angular 完成本次渲染後再捲動。
+   * 直接呼叫時新訊息還沒進 DOM，只會捲到舊內容的底部。
+   */
+  private scrollToBottom(animated = true) {
+    setTimeout(() => {
+      void this.content?.scrollToBottom(animated ? 200 : 0);
+    }, 50);
+  }
+
+  /** 圖片訊息載入後高度才確定，補一次捲動避免停在圖片上方 */
+  onMessageImageLoad() {
+    this.scrollToBottom(false);
+  }
+
+  private toProduct(conversation: ConversationDetail): Product {
+    return {
+      id: conversation.product_id,
+      title: conversation.title,
+      price: conversation.price,
+      description: conversation.description ?? '',
+      image: conversation.image,
+      seller: conversation.seller,
+      status: conversation.status,
+      category: conversation.category,
+      address: conversation.address,
+    };
   }
 
   private async showToast(message: string) {

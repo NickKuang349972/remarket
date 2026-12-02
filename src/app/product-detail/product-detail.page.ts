@@ -146,12 +146,40 @@ export class ProductDetailPage implements OnInit {
     return this.product?.status === 'sold';
   }
 
+  get isReserved(): boolean {
+    return this.product?.status === 'reserved';
+  }
+
   get isNegotiable(): boolean {
     return Number(this.product?.is_negotiable ?? 0) === 1;
   }
 
   get showBuyerBar(): boolean {
     return !!this.product && !this.isMine && (this.product.status ?? 'available') === 'available';
+  }
+
+  /** 商品正在拍賣時，買家只能到拍賣會出價，不能走一般議價 */
+  get activeAuctionId(): number | null {
+    const id = Number(this.product?.auction_id ?? 0);
+
+    return id > 0 ? id : null;
+  }
+
+  get auctionStateText(): string {
+    switch (this.product?.auction_state) {
+      case 'scheduled':
+        return '即將開始拍賣';
+      case 'awaiting':
+        return '拍賣已結束，等待得標者確認';
+      default:
+        return '拍賣進行中';
+    }
+  }
+
+  goToAuction() {
+    if (this.activeAuctionId) {
+      void this.router.navigate(['/auction', this.activeAuctionId]);
+    }
   }
 
   /** 有待回覆或已同意的出價時，不能再出價 */
@@ -253,7 +281,9 @@ export class ProductDetailPage implements OnInit {
     try {
       // 每個買家各自一條會話，不再共用商品的聊天室
       const conversationId = await this.chatService.openConversation(this.product.id);
-      await this.router.navigate(['/chat', conversationId]);
+      await this.router.navigate(['/chat', conversationId], {
+        queryParams: { returnUrl: this.router.url.split('?')[0] },
+      });
     } catch (error) {
       await this.showToast(error instanceof Error ? error.message : '無法開啟對話');
     }
@@ -268,7 +298,9 @@ export class ProductDetailPage implements OnInit {
       const conversationId = await this.chatService.openConversation(this.product.id);
       await this.chatService.createOffer(conversationId, value);
       this.offerState = 'pending';
-      await this.router.navigate(['/chat', conversationId]);
+      await this.router.navigate(['/chat', conversationId], {
+        queryParams: { returnUrl: this.router.url.split('?')[0] },
+      });
     } catch (error) {
       await this.showToast(error instanceof Error ? error.message : '出價失敗');
     }

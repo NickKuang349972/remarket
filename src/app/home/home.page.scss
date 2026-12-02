@@ -200,6 +200,30 @@ ion-grid {
   transform: rotate(-6deg);
 }
 
+.reserved-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(142 59 43 / 16%);
+  pointer-events: none;
+}
+
+.reserved-badge {
+  padding: 6px 14px;
+  border: 1px solid rgb(245 239 227 / 85%);
+  border-radius: 3px;
+  background: rgb(142 59 43 / 82%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 18%);
+  color: var(--rm-paper);
+  font-family: var(--rm-display-font);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  transform: rotate(-6deg);
+}
+
 .fav {
   position: absolute;
   top: 8px;

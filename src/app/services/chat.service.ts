@@ -33,12 +33,15 @@ export type ChatStreamEvent =
   | { type: 'message'; message: ChatMessage }
   | { type: 'offers'; offers: Offer[] };
 
+export type DealStatus = 'negotiating' | 'reserved' | 'completed';
+
 export interface ConversationDetail {
   id: number;
   product_id: number;
   buyer: string;
   seller: string;
   counterpart: string;
+  deal_status: DealStatus;
   title: string;
   price: number;
   description?: string;
@@ -55,6 +58,7 @@ export interface ConversationSummary {
   buyer: string;
   seller: string;
   counterpart: string;
+  deal_status?: DealStatus;
   title: string;
   price: number;
   image?: string;
@@ -207,7 +211,11 @@ export class ChatService {
   }
 
   /** 送出訊息；可附一張圖片。發送者由後端依 token 判定，前端不能假冒 */
-  async send(conversationId: number, content: string, image?: File | null): Promise<void> {
+  async send(
+    conversationId: number,
+    content: string,
+    image?: File | null,
+  ): Promise<{ id: number; image: string }> {
     const form = new FormData();
     form.append('conversation_id', String(conversationId));
     form.append('content', content);
@@ -218,7 +226,7 @@ export class ChatService {
 
     try {
       const response = await firstValueFrom(
-        this.http.post<{ status: string; message?: string }>(
+        this.http.post<{ status: string; message?: string; id?: number; image?: string }>(
           `${this.baseUrl}/send_message.php`,
           form,
           { headers: this.auth.authHeaders() },
@@ -228,6 +236,11 @@ export class ChatService {
       if (response.status !== 'success') {
         throw new Error(response.message ?? '發送失敗');
       }
+
+      return {
+        id: Number(response.id ?? 0),
+        image: response.image ?? '',
+      };
     } catch (error) {
       if (error instanceof HttpErrorResponse) {
         throw new Error(error.status === 401 ? '登入已過期，請重新登入' : '發送失敗，請稍後再試');
@@ -307,6 +320,46 @@ export class ChatService {
     } catch (error) {
       if (error instanceof HttpErrorResponse) {
         throw new Error(error.status === 401 ? '登入已過期，請重新登入' : '回覆失敗，請稍後再試');
+      }
+
+      throw error;
+    }
+  }
+
+  /** 買家確認面交約定；後端會寫一條系統訊息通知賣家 */
+  async confirmDeal(conversationId: number): Promise<void> {
+    await this.postDealAction('confirm_deal.php', conversationId, '確認失敗');
+  }
+
+  /** 賣家確認完成面交；成功後商品狀態會變成 sold */
+  async completeDeal(conversationId: number): Promise<void> {
+    await this.postDealAction('complete_deal.php', conversationId, '完成交易失敗');
+  }
+
+  private async postDealAction(
+    path: string,
+    conversationId: number,
+    fallback: string,
+  ): Promise<void> {
+    const form = new FormData();
+    form.append('conversation_id', String(conversationId));
+
+    try {
+      const response = await firstValueFrom(
+        this.http.post<{ status: string; message?: string }>(
+          `${this.baseUrl}/${path}`,
+          form,
+          { headers: this.auth.authHeaders() },
+        ),
+      );
+
+      if (response.status !== 'success') {
+        throw new Error(response.message ?? fallback);
+      }
+    } catch (error) {
+      if (error instanceof HttpErrorResponse) {
+        const message = (error.error as { message?: string } | null)?.message;
+        throw new Error(message ?? (error.status === 401 ? '登入已過期，請重新登入' : fallback));
       }
 
       throw error;

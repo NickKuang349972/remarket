@@ -16,6 +16,8 @@ try {
                 DATE_FORMAT(a.start_at, '%Y-%m-%dT%H:%i:%s') AS start_at,
                 DATE_FORMAT(a.end_at, '%Y-%m-%dT%H:%i:%s') AS end_at,
                 a.start_price, a.min_increment,
+                a.winner,
+                DATE_FORMAT(a.settled_at, '%Y-%m-%d %H:%i:%s') AS settled_at,
                 p.title, p.description, p.price, p.address, p.category,
                 (SELECT pi.path FROM product_images pi
                   WHERE pi.product_id = p.id ORDER BY pi.id ASC LIMIT 1) AS image,

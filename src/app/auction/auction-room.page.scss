@@ -200,6 +200,13 @@
   }
 }
 
+.claim-btn {
+  margin: 14px 0 0;
+  --border-radius: 12px;
+  --box-shadow: 0 10px 22px rgb(142 59 43 / 28%);
+  font-weight: 700;
+}
+
 .hint {
   margin: 8px 0 0;
   color: var(--rm-muted);

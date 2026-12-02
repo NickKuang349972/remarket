@@ -189,6 +189,12 @@ ion-back-button {
   color: var(--rm-muted);
 }
 
+.status-pill.is-reserved {
+  border-color: transparent;
+  background: var(--rm-accent-soft);
+  color: var(--rm-accent);
+}
+
 .section {
   margin-top: 30px;
 

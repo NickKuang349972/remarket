@@ -36,9 +36,9 @@
           <p class="label">現時最高價</p>
           <p class="value">HK$ {{ currentBid > 0 ? currentBid : auction.start_price }}</p>
           @if (auction.leader) {
-            <p class="leader">領先：{{ auction.leader }}</p>
+            <p class="leader">{{ isEnded ? '得標者' : '領先' }}：{{ auction.leader }}</p>
           } @else {
-            <p class="leader">尚未有人出價</p>
+            <p class="leader">{{ isEnded ? '流標（無人出價）' : '尚未有人出價' }}</p>
           }
         </div>
 
@@ -48,6 +48,17 @@
           <p>賣家 {{ auction.seller }}</p>
         </div>
       </div>
+
+      @if (isEnded && isWinner) {
+        <ion-button
+          class="claim-btn"
+          expand="block"
+          [disabled]="isClaiming"
+          (click)="claimConversation()"
+        >
+          {{ isClaiming ? '建立交易中…' : (auction.settled_at ? '進入交易對話' : '聯絡賣家 · 約定面交') }}
+        </ion-button>
+      }
 
       @if (auction.description) {
         <p class="description">{{ auction.description }}</p>
@@ -69,7 +80,9 @@
           <p class="hint">請先登入才能出價</p>
         }
       } @else {
-        <div class="notice">{{ now < startTime ? '拍賣尚未開始，請準時回來。' : '拍賣已結束。' }}</div>
+        <div class="notice">
+          {{ now < startTime ? '拍賣尚未開始，請準時回來。' : '拍賣已結束，得標者請按上方按鈕聯絡賣家。' }}
+        </div>
       }
     </div>
 

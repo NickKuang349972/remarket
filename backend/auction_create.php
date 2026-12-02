@@ -40,7 +40,7 @@ try {
     $pdo = db();
     $user = require_user($pdo);
 
-    $check = $pdo->prepare("SELECT id, seller FROM products WHERE id = :id");
+    $check = $pdo->prepare("SELECT id, seller, status FROM products WHERE id = :id");
     $check->execute([':id' => $productId]);
     $product = $check->fetch(PDO::FETCH_ASSOC);
 
@@ -54,14 +54,33 @@ try {
         respond('error', '只能為自己刊登的商品開拍賣');
     }
 
-    // 同一件商品同時只能有一個未結束的拍賣
+    if (($product['status'] ?? 'available') !== 'available') {
+        respond('error', '只有可交易中的商品才能開拍賣');
+    }
+
+    // 已有待回覆或已同意的議價時，先讓賣家處理完再開拍賣，避免兩條交易通道並行
+    $offerStmt = $pdo->prepare(
+        "SELECT id FROM offers WHERE product_id = :product_id
+         AND status IN ('pending', 'accepted') LIMIT 1"
+    );
+    $offerStmt->execute([':product_id' => $productId]);
+
+    if ($offerStmt->fetch()) {
+        respond('error', '這件商品仍有待處理的議價，請先處理');
+    }
+
+    // 同一件商品同時只能有一個未結束或未結算的拍賣
     $conflict = $pdo->prepare(
-        "SELECT id FROM auctions WHERE product_id = :product_id AND end_at > NOW()"
+        "SELECT a.id FROM auctions a
+         WHERE a.product_id = :product_id AND a.settled_at IS NULL
+           AND (a.end_at > NOW()
+                OR EXISTS(SELECT 1 FROM bids b WHERE b.auction_id = a.id))
+         LIMIT 1"
     );
     $conflict->execute([':product_id' => $productId]);
 
     if ($conflict->fetch()) {
-        respond('error', '這件商品已有進行中或未開始的拍賣');
+        respond('error', '這件商品已有進行中或未結算的拍賣');
     }
 
     $stmt = $pdo->prepare(

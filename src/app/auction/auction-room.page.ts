@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   IonBackButton,
   IonButton,
@@ -45,6 +45,7 @@ export class AuctionRoomPage implements OnInit, OnDestroy {
   isLoading = true;
   error = '';
   now = Date.now();
+  isClaiming = false;
 
   private tickTimer?: ReturnType<typeof setInterval>;
   private refreshTimer?: ReturnType<typeof setInterval>;
@@ -52,6 +53,7 @@ export class AuctionRoomPage implements OnInit, OnDestroy {
 
   constructor(
     private route: ActivatedRoute,
+    private router: Router,
     private auctionService: AuctionService,
     private toastController: ToastController,
     private cdr: ChangeDetectorRef,
@@ -72,6 +74,17 @@ export class AuctionRoomPage implements OnInit, OnDestroy {
 
   get isLive(): boolean {
     return !!this.auction && this.now >= new Date(this.auction.start_at).getTime() && this.now < new Date(this.auction.end_at).getTime();
+  }
+
+  get isEnded(): boolean {
+    return !!this.auction && this.now >= this.endTime;
+  }
+
+  get isWinner(): boolean {
+    return !!this.auction
+      && this.auth.isLoggedIn
+      && !!this.auction.leader
+      && this.auction.leader === this.auth.username;
   }
 
   get currentBid(): number {
@@ -170,6 +183,29 @@ export class AuctionRoomPage implements OnInit, OnDestroy {
       await this.refreshMessages();
     } catch (error) {
       await this.showToast(error instanceof Error ? error.message : '發送失敗');
+    }
+  }
+
+  /** 得標者認領：建立（或取回）與賣家的交易對話，之後改用一般面交流程 */
+  async claimConversation() {
+    if (!this.auction || this.isClaiming) {
+      return;
+    }
+
+    this.isClaiming = true;
+    this.cdr.markForCheck();
+
+    try {
+      const conversationId = await this.auctionService.claim(this.auction.id);
+
+      await this.router.navigate(['/chat', conversationId], {
+        queryParams: { returnUrl: `/auction/${this.auction.id}` },
+      });
+    } catch (error) {
+      await this.showToast(error instanceof Error ? error.message : '無法建立交易對話');
+    } finally {
+      this.isClaiming = false;
+      this.cdr.markForCheck();
     }
   }
 
