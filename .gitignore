@@ -85,3 +85,6 @@ Thumbs.db
 
 # 本機暫存資料夾
 /.work
+
+# Office 暫存檔
+~\$*
