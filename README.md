@@ -6,6 +6,17 @@
 以 **Ionic 9 + Angular 22** 製作的跨平台二手買賣 App，後端使用 **PHP + MySQL**（XAMPP）。
 介面為「暖調二手雜誌」風格：奶油紙底、深咖啡文字、磚紅只給選中態與主要操作，卡片採無框扁平排版。
 
+## 一鍵啟動示範環境
+
+雙擊專案根目錄的 **`start-demo.cmd`**，它會依序：
+
+1. 啟動 Apache 與 MySQL（已在運行就跳過）
+2. 檢查目前的對外通道是否仍有效；無效才建立新的 Cloudflare 通道
+3. 更新 `runtime-config.json` 並 push 上 GitHub
+4. 驗證後端 API，最後顯示通道與網站網址
+
+> 若遇到 Cloudflare 免費通道限流（429），腳本會提示稍後再試（通常等 10–30 分鐘）。
+
 ## 组员信息
 - [Chau Chi Chung] 
 - [Lin Siu Wai]
