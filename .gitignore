@@ -88,3 +88,7 @@ Thumbs.db
 
 # Office 暫存檔
 ~\$*
+
+# 個人筆記（不上傳）
+/work-personal/
+
