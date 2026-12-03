@@ -135,7 +135,11 @@ export class ChatService {
 
       return {
         conversation: response.data,
-        messages: response.messages ?? [],
+        // PHP 回傳的 id 是字串，統一轉成數字，避免去重時比對失敗
+        messages: (response.messages ?? []).map((message) => ({
+          ...message,
+          id: Number(message.id),
+        })),
         offers: response.offers ?? [],
       };
     } catch (error) {
@@ -161,7 +165,14 @@ export class ChatService {
 
     source.onmessage = (event: MessageEvent<string>) => {
       try {
-        onEvent(JSON.parse(event.data) as ChatStreamEvent);
+        const payload = JSON.parse(event.data) as ChatStreamEvent;
+
+        // SSE 推來的訊息 id 同樣是字串，轉成數字後才與本地訊息比對
+        if (payload.type === 'message' && payload.message) {
+          payload.message.id = Number(payload.message.id);
+        }
+
+        onEvent(payload);
       } catch {
         // 忽略格式錯誤的訊息，不要讓整個聊天室掛掉
       }

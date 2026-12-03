@@ -375,7 +375,7 @@ export class ChatPage implements OnInit, OnDestroy {
       let changed = false;
 
       for (const message of detail.messages) {
-        if (!this.messages.some((item) => item.id === message.id)) {
+        if (!this.messages.some((item) => Number(item.id) === Number(message.id))) {
           this.messages = [...this.messages, message];
           this.userData.markRead(this.conversationId, message.id);
           changed = true;
@@ -487,7 +487,7 @@ export class ChatPage implements OnInit, OnDestroy {
 
   /** 送出成功後先本地插入訊息，不必等 SSE／輪詢才看到 */
   private appendOwnMessage(id: number, content: string, image: string) {
-    if (!id || this.messages.some((item) => item.id === id)) {
+    if (!id || this.messages.some((item) => Number(item.id) === Number(id))) {
       return;
     }
 
@@ -567,7 +567,7 @@ export class ChatPage implements OnInit, OnDestroy {
       }
 
       // SSE 重連時可能會重送，用 id 去重
-      if (this.messages.some((item) => item.id === event.message.id)) {
+      if (this.messages.some((item) => Number(item.id) === Number(event.message.id))) {
         return;
       }
 
